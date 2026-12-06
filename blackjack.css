@@ -205,6 +205,24 @@ body {
 .engagement {
     margin-top: 1em;
 }
+.count-lesson {
+    height: 26em;
+    overflow: auto;
+    margin-top: 1em;
+    padding: 0.75em;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    background-color: white;
+    font-size: 0.9em;
+    line-height: 1.35;
+}
+.count-lesson h2 {
+    font-size: 1em;
+    margin: 0 0 0.75em;
+}
+.count-lesson-dialogue {
+    white-space: pre-line;
+}
 
 .column {
     float: left;

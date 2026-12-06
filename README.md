@@ -27,6 +27,46 @@ doubled. Split 21 is not a natural blackjack. Each hand has its own wager and
 settlement, and extra wagers require enough money to cover all committed bets.
 Currently, only the active player hand is displayed.
 
+## Counting coach
+
+The fixed-height teaching panel below the credit explains Hi-Lo counting:
+2-6 add one, 7-9 are neutral, and tens and aces subtract one. Each card is
+counted when revealed, including the dealer's hole card, never while face-down.
+Splitting or discarding a previously revealed card does not count it again.
+New decks and deck shuffles restart the running count.
+
+The panel shows the running count, active hand's blackjack total and Hi-Lo
+contribution, and a next-move suggestion. Hand count means the sum of Hi-Lo
+tags in that hand, not the running count or blackjack total.
+
+Basic advice uses a total-dependent single-deck chart: dealer stands on soft
+17, double after splitting allowed, no surrender. Suggestions respect the
+current bankroll, split limit, and two-card restriction on doubling.
+Counted advice uses a selected set of published Hi-Lo reference deviations.
+It compares the true count with an index and explains when this changes the
+basic move; it does not treat every high count as a reason to stand.
+
+The true count is computed internally as running count / (unseen cards / 52),
+including face-down cards on the table, and floored to an integer for index
+comparisons. The panel mentions it only when explaining a relevant deviation.
+Count deviations are paused after partial reshuffles or when no unseen cards
+remain. Advice is informational and never makes a move for the player.
+
+References:
+- [Single-deck S17 basic strategy](https://wizardofodds.com/games/blackjack/strategy/1-deck/).
+- [Hi-Lo index explanations](https://wizardofodds.com/games/blackjack/card-counting/high-low/).
+
+The published indices are general shoe-game references, not optimized
+single-deck indices. This first pass is an educational approximation, not
+exact composition-dependent strategy for this game's unrestricted split aces.
+Insurance, surrender, and count-based ten splitting are not included.
+
+Counting state lives in [CardCounting.js](./js/partials/CardCounting.js),
+reusable explanations in [CountingTexts.js](./js/partials/CountingTexts.js),
+and presentation in [CountingCoach.js](./js/partials/CountingCoach.js).
+Strategy lookup tables live in [StrategyTables.js](./js/partials/StrategyTables.js)
+and legal recommendations in [BlackJackStrategy.js](./js/partials/BlackJackStrategy.js).
+
 ## Development
 
 The regression tests use only Node.js built-ins. With a current Node.js LTS

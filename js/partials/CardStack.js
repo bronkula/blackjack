@@ -3,6 +3,7 @@ import { Card } from './Card.js';
 import { suits, faces } from './SuitFace.js';
 import { viewCards } from './GameValues.js';
 import { setStackPosition } from './GameMechanics.js';
+import { resetCount } from './CardCounting.js';
 /**
  * @typedef {Object} CardStackState
  * @property {import('./Card.js').CardState[]} cards
@@ -34,6 +35,7 @@ CardStack.prototype.shuffle = function () {
         temp.push(card);
     }
     this.cards = temp;
+    if (this.entity.name === 'Deck') resetCount(this.cards.length);
     return this;
 };
 CardStack.prototype.freshDeck = function () {
@@ -43,6 +45,7 @@ CardStack.prototype.freshDeck = function () {
             this.cards.push(new Card(suits[suitIndex], faces[faceIndex], this));
         }
     }
+    if (this.entity.name === 'Deck') resetCount(this.cards.length);
     return this;
 };
 CardStack.prototype.drawDeck = function () {

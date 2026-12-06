@@ -24,6 +24,10 @@ async function createGame() {
                 this.content = value;
                 return this;
             },
+            text(value) {
+                this.content = value;
+                return this;
+            },
             append(value) {
                 this.content += value;
                 return this;
@@ -85,6 +89,9 @@ async function createGame() {
         export * as gameMechanics from './js/partials/GameMechanics.js';
         export * as moneyMechanics from './js/partials/MoneyMechanics.js';
         export * as blackjackMechanics from './js/partials/BlackJackMechanics.js';
+        export * as cardCounting from './js/partials/CardCounting.js';
+        export * as strategy from './js/partials/BlackJackStrategy.js';
+        export { faces } from './js/partials/SuitFace.js';
         export { Deck } from './js/partials/Deck.js';
         export { Dealer } from './js/partials/Dealer.js';
         export { Player } from './js/partials/Player.js';
@@ -168,10 +175,26 @@ async function createGame() {
         blackjackMechanics.gameMove(name);
         flush();
     }
+    function recommend(ranks, dealerRank, {
+        trueCount = 0, shoeSize = 52, canDouble = true, canSplit = true,
+    } = {}) {
+        const face = (rank) => modules.faces.find((item) => item.name === rank);
+        return modules.strategy.getStrategy({
+            hand: { cards: ranks.map((rank) => ({ face: face(rank) })) },
+            upcard: face(dealerRank),
+            availableMoves: {
+                double: canDouble && ranks.length === 2,
+                split: canSplit,
+            },
+            count: { trueCount, shoeSize },
+        });
+    }
     reset();
     return {
         gameMechanics,
         blackjackMechanics,
+        cardCounting: modules.cardCounting,
+        recommend,
         $,
         reset,
         rig,
@@ -386,4 +409,135 @@ test('ES modules do not create implicit globals', async () => {
     game.move('stay');
     game.move('stay');
     assert.equal(Object.hasOwn(game.context, 'result'), false);
+});
+
+test('the coach counts visible cards and withholds the dealer hole card', async () => {
+    const game = await createGame();
+    game.rig(['Two', 'King', 'Three', 'Seven']);
+    game.move('deal');
+
+    const count = game.cardCounting.getCount(49);
+    assert.equal(count.runningCount, 2);
+    assert.equal(count.exposedCards, 3);
+    assert.ok(Math.abs(count.trueCount - 2 / (49 / 52)) < 0.000001);
+    const lesson = game.$('.count-lesson-dialogue').content;
+    assert.match(lesson, /Hand: hard 5\. Hand count \(Hi-Lo\): \+2/);
+    assert.match(lesson, /Running count: \+2/);
+    assert.match(lesson, /Strategy: hit/);
+    assert.doesNotMatch(lesson, /Dealer shows|Estimated true count|Last reveals/);
+
+    game.move('stay');
+    assert.equal(game.cardCounting.getCount(48).runningCount, 1);
+    assert.equal(game.cardCounting.getCount(48).exposedCards, 4);
+    assert.match(game.$('.count-lesson-dialogue').content, /Running count: \+1/);
+    assert.match(game.$('.count-lesson-dialogue').content, /Strategy: deal the next hand/);
+});
+
+test('discarding preserves the count between rounds', async () => {
+    const game = await createGame();
+    game.rig(['Two', 'King', 'Three', 'Seven']);
+    game.move('deal');
+    game.move('stay');
+    game.rig(['Eight', 'Ten', 'Nine', 'Seven']);
+    game.move('deal');
+
+    assert.equal(game.cardCounting.getCount(45).runningCount, 1);
+    assert.equal(game.cardCounting.getCount(45).exposedCards, 7);
+    assert.match(game.$('.count-lesson-dialogue').content, /Hand count \(Hi-Lo\): 0/);
+    game.move('stay');
+    assert.equal(game.cardCounting.getCount(44).runningCount, 0);
+});
+
+test('split and double reveals count once, including previously exposed cards', async () => {
+    const game = await createGame();
+    game.rig(['Eight', 'Ten', 'Eight', 'Seven', 'Three', 'Two', 'Ten', 'Ten']);
+    game.move('deal');
+    game.move('split');
+    assert.equal(game.cardCounting.getCount(47).runningCount, 2);
+    assert.equal(game.cardCounting.getCount(47).exposedCards, 5);
+    assert.match(game.$('.count-lesson-dialogue').content, /Hand: hard 11\. Hand count \(Hi-Lo\): \+1/);
+    game.move('double');
+    game.move('hit');
+    game.move('stay');
+    assert.equal(game.cardCounting.getCount(44).runningCount, -1);
+    assert.equal(game.cardCounting.getCount(44).exposedCards, 8);
+    const knownCard = game.gameMechanics.player(0).firstCard();
+    knownCard.addFaceDown().removeFaceDown();
+    assert.equal(game.cardCounting.getCount(44).exposedCards, 8);
+});
+
+test('deck shuffles reset the count and distinguish an incomplete shoe', async () => {
+    const game = await createGame();
+    game.rig(['Two', 'King', 'Three', 'Seven']);
+    game.move('deal');
+    const deck = game.gameMechanics.deck(0);
+    deck.gatherCards(game.gameMechanics.discard(0));
+    game.move('hit');
+
+    const partial = game.cardCounting.getCount(deck.cards.length + 1);
+    assert.equal(partial.shoeSize, 48);
+    assert.equal(partial.exposedCards, 1);
+    assert.match(game.$('.count-lesson-dialogue').content, /Count deviations paused after a partial shuffle/);
+    assert.doesNotMatch(game.$('.count-lesson-dialogue').content, /relatively richer/);
+    assert.equal(game.cardCounting.getCount(0).trueCount, null);
+
+    game.reset();
+    const fresh = game.cardCounting.getCount(52);
+    assert.equal(fresh.runningCount, 0);
+    assert.equal(fresh.exposedCards, 0);
+    assert.equal(fresh.shoeSize, 52);
+});
+
+test('basic advice uses single-deck hard, soft, and pair strategy', async () => {
+    const game = await createGame();
+    assert.equal(game.recommend(['Three', 'Five'], 'Six').action, 'double');
+    assert.equal(game.recommend(['Ten', 'Two'], 'Three').action, 'stay');
+    assert.equal(game.recommend(['Ace', 'Seven'], 'Nine').action, 'hit');
+    assert.equal(game.recommend(['Ace', 'Seven'], 'Ace').action, 'stay');
+    assert.equal(game.recommend(['Seven', 'Seven'], 'Ten').action, 'stay');
+    assert.equal(game.recommend(['Three', 'Three'], 'Eight').action, 'split');
+    const pair = game.recommend(['Eight', 'Eight'], 'Ten', { trueCount: 8 });
+    assert.equal(pair.action, 'split');
+    assert.equal(pair.index, undefined);
+});
+
+test('Hi-Lo deviations change at their exact thresholds, not for every high count', async () => {
+    const game = await createGame();
+    assert.equal(game.recommend(['Seven', 'Eight'], 'Ten', { trueCount: 3.999 }).action, 'hit');
+    assert.equal(game.recommend(['Seven', 'Eight'], 'Ten', { trueCount: 4 }).action, 'stay');
+    assert.equal(game.recommend(['Ten', 'Six'], 'Ten', { trueCount: -0.001 }).action, 'hit');
+    assert.equal(game.recommend(['Ten', 'Six'], 'Ten', { trueCount: 0 }).action, 'stay');
+    const negative = game.recommend(['Ten', 'Two'], 'Four', { trueCount: -0.1 });
+    assert.equal(negative.basicAction, 'stay');
+    assert.equal(negative.action, 'hit');
+    assert.equal(game.recommend(['Ace', 'Seven'], 'Nine', { trueCount: 10 }).action, 'hit');
+});
+
+test('advice falls back when doubles or splits are unavailable', async () => {
+    const game = await createGame();
+    assert.equal(game.recommend(['Ace', 'Eight'], 'Six', { canDouble: false }).action, 'stay');
+    assert.equal(game.recommend(['Six', 'Four'], 'Ten', { trueCount: 4 }).action, 'double');
+    assert.equal(game.recommend(['Six', 'Four'], 'Ten', { trueCount: 4, canDouble: false }).action, 'hit');
+    assert.equal(game.recommend(['Two', 'Three', 'Five'], 'Ten', { trueCount: 4 }).action, 'hit');
+    assert.equal(game.recommend(['Ace', 'Ace'], 'Five', { canSplit: false }).action, 'double');
+    assert.equal(game.recommend(['Eight', 'Eight'], 'Ten', { canSplit: false, trueCount: -1 }).action, 'hit');
+    assert.equal(game.recommend(['Seven', 'Eight'], 'Ten', { trueCount: 100, shoeSize: 48 }).action, 'hit');
+    assert.equal(game.recommend(['Seven', 'Eight'], 'Ten', { trueCount: null }).action, 'hit');
+});
+
+test('the simplified coach contrasts basic and count advice during play', async () => {
+    const game = await createGame();
+    game.rig(['Two', 'Three', 'Four', 'Five', 'Six', 'Six', 'Six', 'Seven', 'Ten', 'Eight', 'Ten']);
+    game.move('deal');
+    game.move('hit');
+    game.move('stay');
+    game.move('deal');
+    const text = game.$('.count-lesson-dialogue').content;
+    assert.match(text, /Running count: \+6/);
+    assert.match(text, /Hand: hard 15\. Hand count \(Hi-Lo\): 0/);
+    assert.match(text, /normally hit; the Hi-Lo reference suggests stand \(TC \+7; index \+4\)/);
+    assert.equal(text.split('\n\n').length, 3);
+    assert.doesNotMatch(text, /Deck:|Discard:|Last reveals:/);
+    assert.equal(game.visible('hit'), true);
+    assert.equal(game.visible('stay'), true);
 });

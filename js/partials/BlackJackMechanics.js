@@ -15,6 +15,8 @@ import {
     addMsg,
 } from './GameMechanics.js';
 import { changeMoney, drawMoney } from './MoneyMechanics.js';
+import { renderLesson } from './CountingCoach.js';
+import { getHandValue } from './HandValues.js';
 /**
  * @typedef {'ready'|'dealing'|'playing'|'dealer'|'finished'} RoundPhase
  * @typedef {import('./CardStack.js').CardStackState & {bet: number, isSplit: boolean, result: string|null}} PlayerHand
@@ -102,6 +104,24 @@ function updateDisplay() {
         hand && phase !== 'finished' ? hand.bet : getPlayer().baseBet;
     drawMoney();
     updateControls();
+    updateLesson();
+}
+
+function updateLesson() {
+    renderLesson({
+        hands,
+        activeHandIndex,
+        dealer: getDealer(0),
+        deck: getDeck(0),
+        phase,
+        availableMoves: {
+            deal: canMove('deal'),
+            hit: canMove('hit'),
+            stay: canMove('stay'),
+            double: canMove('double'),
+            split: canMove('split'),
+        },
+    });
 }
 
 function setPhase(value) {
@@ -122,27 +142,15 @@ function drawTo(hand, faceUp) {
     card.view.css('visibility', 'visible');
     if (faceUp) card.removeFaceDown();
     setStackPosition(card);
+    updateLesson();
     return card;
 }
 
 /** @param {import('./CardStack.js').CardStackState} hand */
 function score(hand) {
-    let total = 0,
-        aces = 0;
-    hand.cards.forEach((card) => {
-        if (card.face.value === 0) {
-            total += 11;
-            aces++;
-        } else {
-            total += card.face.points;
-        }
-    });
-    while (total > 21 && aces) {
-        total -= 10;
-        aces--;
-    }
-    hand.points = total;
-    hand.soft = aces > 0;
+    const { points, soft } = getHandValue(hand.cards);
+    hand.points = points;
+    hand.soft = soft;
 }
 
 function natural(hand) {

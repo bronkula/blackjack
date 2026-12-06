@@ -1,4 +1,5 @@
 import { $ } from '../vendor.js';
+import { observeReveal } from './CardCounting.js';
 /**
  * @typedef {Object} CardState
  * @property {{value: number, color: string, icon: string}} suit
@@ -59,6 +60,7 @@ Card.prototype.removeFaceDown = function () {
     if (this.facedown) {
         this.facedown = false;
         this.view.removeClass('facedown');
+        observeReveal(this);
     }
     return this;
 };
