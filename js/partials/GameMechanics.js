@@ -1,77 +1,86 @@
-define(['GameValues', 'jquery'], function (gameValues, $) {
-    const gameMechanics = {};
+import { $ } from '../vendor.js';
+import {
+    entityIds,
+    entityZIndexGap,
+    stackModulo,
+    stackOffset,
+    cardWidth,
+    cardGap,
+} from './GameValues.js';
 
-    gameMechanics.makeEntities = function (entities) {
-        gameValues.entities = [];
-        while (entities.length) {
-            gameValues.entities.push(entities.shift());
-        }
-    };
+let entities = [];
 
-    gameMechanics.writeMsg = function (message) {
-        $('.db-message').html(message);
-    };
-    gameMechanics.addMsg = function (message) {
-        $('.db-message').append(message);
-    };
+function makeEntities(newEntities) {
+    entities = [];
+    while (newEntities.length) {
+        entities.push(newEntities.shift());
+    }
+}
 
-    gameMechanics.getEntity = function (entityId, stackIndex) {
-        if (stackIndex === undefined) return gameValues.entities[entityId];
-        else return gameValues.entities[entityId].stacks[stackIndex];
-    };
+function writeMsg(message) {
+    $('.db-message').html(message);
+}
 
-    // Omit the stack index to access the entity rather than an individual hand.
-    gameMechanics.deck = function (stackIndex) {
-        return gameMechanics.getEntity(gameValues.entityIds.deck, stackIndex);
-    };
-    gameMechanics.dealer = function (stackIndex) {
-        return gameMechanics.getEntity(gameValues.entityIds.dealer, stackIndex);
-    };
-    gameMechanics.player = function (stackIndex) {
-        return gameMechanics.getEntity(gameValues.entityIds.player, stackIndex);
-    };
-    gameMechanics.discard = function (stackIndex) {
-        return gameMechanics.getEntity(
-            gameValues.entityIds.discard,
-            stackIndex,
+function addMsg(message) {
+    $('.db-message').append(message);
+}
+
+function getEntity(entityId, stackIndex) {
+    if (stackIndex === undefined) return entities[entityId];
+    else return entities[entityId].stacks[stackIndex];
+}
+
+// Omit the stack index to access the entity rather than an individual hand.
+function deck(stackIndex) {
+    return getEntity(entityIds.deck, stackIndex);
+}
+
+function dealer(stackIndex) {
+    return getEntity(entityIds.dealer, stackIndex);
+}
+
+function player(stackIndex) {
+    return getEntity(entityIds.player, stackIndex);
+}
+
+function discard(stackIndex) {
+    return getEntity(entityIds.discard, stackIndex);
+}
+
+function setStackPosition(card, position) {
+    position = position === undefined ? card.stack.cards.length - 1 : position;
+    card.pos.z = entityZIndexGap * card.entity().id + card.stack.cards.length;
+    if (card.entity().name == 'Deck') {
+        card.setPos(
+            card.stack.pos.x + Math.floor(position / stackModulo) * stackOffset,
+            card.stack.pos.y - Math.floor(position / stackModulo) * stackOffset,
         );
-    };
+        card.pos.z = position;
+    } else if (card.entity().name == 'Discard') {
+        card.setPos(
+            card.stack.pos.x +
+                (card.stack.cards.length - 1) * (cardWidth / 10 + cardGap),
+            card.stack.pos.y,
+        );
+    } else {
+        card.setPos(
+            card.stack.pos.x +
+                (card.stack.cards.length - 1) * (cardWidth + cardGap),
+            card.stack.pos.y,
+        );
+    }
+    card.drawPos();
+    return card;
+}
 
-    gameMechanics.setStackPosition = function (card, position) {
-        position =
-            position === undefined ? card.stack.cards.length - 1 : position;
-
-        card.pos.z =
-            gameValues.entityZIndexGap * card.entity().id +
-            card.stack.cards.length;
-        if (card.entity().name == 'Deck') {
-            card.setPos(
-                card.stack.pos.x +
-                    Math.floor(position / gameValues.stackModulo) *
-                        gameValues.stackOffset,
-                card.stack.pos.y -
-                    Math.floor(position / gameValues.stackModulo) *
-                        gameValues.stackOffset,
-            );
-            card.pos.z = position;
-        } else if (card.entity().name == 'Discard') {
-            card.setPos(
-                card.stack.pos.x +
-                    (card.stack.cards.length - 1) *
-                        (gameValues.cardWidth / 10 + gameValues.cardGap),
-                card.stack.pos.y,
-            );
-        } else {
-            card.setPos(
-                card.stack.pos.x +
-                    (card.stack.cards.length - 1) *
-                        (gameValues.cardWidth + gameValues.cardGap),
-                card.stack.pos.y,
-            );
-        }
-        card.drawPos();
-        return card;
-    };
-
-    return gameMechanics;
-});
+export {
+    makeEntities,
+    writeMsg,
+    addMsg,
+    getEntity,
+    deck,
+    dealer,
+    player,
+    discard,
+    setStackPosition,
+};

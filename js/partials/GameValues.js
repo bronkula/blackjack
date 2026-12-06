@@ -1,55 +1,78 @@
-define(['jquery', 'StackCommand'], function ($, StackCommand) {
-    const gameValues = {};
+import { $ } from '../vendor.js';
+import { StackCommand } from './StackCommand.js';
 
-    gameValues.gameVersion = 0.6;
-    gameValues.creator = 'Hamilton Cline';
-    gameValues.creatorEmail = 'hamdiggy@gmail.com';
-    gameValues.creatorWebsite = 'http://www.hamiltondraws.com';
+const gameVersion = 0.6;
+const creator = 'Hamilton Cline';
+const creatorEmail = 'hamdiggy@gmail.com';
+const creatorWebsite = 'http://www.hamiltondraws.com';
 
-    gameValues.entityIds = { deck: 0, dealer: 1, player: 2, discard: 3 };
-    gameValues.payouts = { loss: 0, win: 1, blackjack: 2, draw: -1 };
-    gameValues.animationDelays = { deal: 100, dealer: 200, immediate: 0 };
-    gameValues.initialMoney = 100;
-    gameValues.initialBet = 10;
-    gameValues.maxHands = 4;
-    gameValues.dealerStandPoints = 17;
-    gameValues.entityZIndexGap = 60;
-    gameValues.stackOffset = 2;
+const entityIds = { deck: 0, dealer: 1, player: 2, discard: 3 };
+const payouts = { loss: 0, win: 1, blackjack: 2, draw: -1 };
+const animationDelays = { deal: 100, dealer: 200, immediate: 0 };
+const initialMoney = 100;
+const initialBet = 10;
+const maxHands = 4;
+const dealerStandPoints = 17;
+const entityZIndexGap = 60;
+const stackOffset = 2;
 
-    gameValues.stackModulo = 5;
-    gameValues.cardFontSize = 30;
-    gameValues.cardWidth = gameValues.cardFontSize * 1.6666;
-    gameValues.cardHeight = gameValues.cardFontSize * 2.3333;
+const stackModulo = 5;
+const cardFontSize = 30;
+const cardWidth = cardFontSize * 1.6666;
+const cardHeight = cardFontSize * 2.3333;
+const rowGap = 30;
+const cardGap = 5;
 
-    gameValues.rowGap = 30;
-    gameValues.cardGap = 5;
+const deckTop = rowGap;
+const deckLeft = rowGap;
+const dealerTop = deckTop + cardHeight + rowGap;
+const dealerLeft = deckLeft / 2;
+const playerTop = dealerTop + cardHeight + rowGap;
+const playerLeft = deckLeft / 2;
+const discardTop = playerTop + cardHeight + rowGap;
+const discardLeft = 0;
 
-    gameValues.deckTop = gameValues.rowGap;
-    gameValues.deckLeft = gameValues.rowGap;
+const playerMoney = initialMoney;
+const playerBet = initialBet;
+const commandQueue = new StackCommand();
+const viewGame = $('.view-game');
+const viewCards = $('.view-cards');
+const viewControls = $('.view-controls');
+const viewStats = $('.view-stats');
 
-    gameValues.dealerTop =
-        gameValues.deckTop + gameValues.cardHeight + gameValues.rowGap;
-    gameValues.dealerLeft = gameValues.deckLeft / 2;
-
-    gameValues.playerTop =
-        gameValues.dealerTop + gameValues.cardHeight + gameValues.rowGap;
-    gameValues.playerLeft = gameValues.deckLeft / 2;
-
-    gameValues.discardTop =
-        gameValues.playerTop + gameValues.cardHeight + gameValues.rowGap;
-    gameValues.discardLeft = 0;
-
-    gameValues.playerMoney = gameValues.initialMoney;
-    gameValues.playerBet = gameValues.initialBet;
-
-    gameValues.entities = [];
-
-    gameValues.commandQueue = new StackCommand();
-
-    gameValues.viewGame = $('.view-game');
-    gameValues.viewCards = $('.view-cards');
-    gameValues.viewControls = $('.view-controls');
-    gameValues.viewStats = $('.view-stats');
-
-    return gameValues;
-});
+export {
+    gameVersion,
+    creator,
+    creatorEmail,
+    creatorWebsite,
+    entityIds,
+    payouts,
+    animationDelays,
+    initialMoney,
+    initialBet,
+    maxHands,
+    dealerStandPoints,
+    entityZIndexGap,
+    stackOffset,
+    stackModulo,
+    cardFontSize,
+    cardWidth,
+    cardHeight,
+    rowGap,
+    cardGap,
+    deckTop,
+    deckLeft,
+    dealerTop,
+    dealerLeft,
+    playerTop,
+    playerLeft,
+    discardTop,
+    discardLeft,
+    playerMoney,
+    playerBet,
+    commandQueue,
+    viewGame,
+    viewCards,
+    viewControls,
+    viewStats,
+};

@@ -5,9 +5,19 @@ A BlackJack Game in Javascript
 
 ## Running the game
 
-Open [blackjack.html](./blackjack.html) in a browser. The current application
-starts through [js/main.js](./js/main.js), which loads the AMD modules in
-[js/partials](./js/partials) using RequireJS. No build step is required.
+Serve this directory with any static HTTP server and open
+[the local game](http://127.0.0.1:8080/blackjack.html). For example, if Python
+is installed:
+
+```sh
+python3 -m http.server 8080 --bind 127.0.0.1
+```
+
+The current application starts through [js/main.js](./js/main.js), using
+native ES modules in [js/partials](./js/partials). No package manager,
+dependency installation, or build step is required.
+Browser module loading requires HTTP: opening the HTML with `file://` is
+no longer supported. Any static HTTP server can serve the game.
 
 Only available actions are shown, with their button slots reserved to avoid
 layout shifts. Lowercase `a`, `s`, and `d` deal, hit, and stay respectively.
@@ -19,18 +29,24 @@ Currently, only the active player hand is displayed.
 
 ## Development
 
-Use a current Node.js LTS release and run `npm ci` to install development tools.
+The regression tests use only Node.js built-ins. With a current Node.js LTS
+release, run:
 
-- `npm test` runs the game regression tests.
-- `npm run lint` checks first-party JavaScript for accidental globals,
-  unused variables, and declaration practices.
-- `npm run format` formats first-party code and documentation.
-- `npm run format:check` checks formatting without changing files.
+```sh
+node --experimental-vm-modules --test tests/blackjack.test.mjs
+```
 
-Bundled third-party libraries are excluded from linting and formatting.
+The tests use isolated ES module graphs. Node's VM module API currently
+requires the experimental VM modules flag and may print a warning.
+Node.js is needed only for tests, not to run the browser game.
+
 JSDoc describes cards, hands, and round phases without introducing TypeScript.
-The runtime remains AMD-based; module dependencies are explicit and local,
-and the existing constructor/prototype relationships are retained.
+First-party files use named imports and exports rather than namespace objects.
+Mutable entity state lives privately in the game mechanics module.
+The existing constructor/prototype relationships are retained.
+The bundled jQuery and Underscore scripts load before the module entry point;
+[js/vendor.js](./js/vendor.js) bridges their globals to explicit imports without
+changing the library versions. RequireJS is no longer used.
 
 ## Legacy implementation
 

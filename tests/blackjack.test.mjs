@@ -1,15 +1,14 @@
-const test = require('node:test');
-const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const vm = require('node:vm');
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import { fileURLToPath, URL } from 'node:url';
 
-function createGame() {
+async function createGame() {
     const elements = new Map();
     const timers = new Map();
     let timerId = 0;
-    let currentModule;
-    const modules = {};
+    const moduleCache = new Map();
 
     function element() {
         return {
@@ -55,7 +54,7 @@ function createGame() {
     }
 
     const context = vm.createContext({
-        $,
+        jQuery: $,
         _: {},
         console,
         setTimeout(callback) {
@@ -66,55 +65,43 @@ function createGame() {
         clearTimeout(id) {
             timers.delete(id);
         },
-        define(dependencies, factory) {
-            if (!Array.isArray(dependencies)) {
-                modules[currentModule] =
-                    typeof dependencies === 'function'
-                        ? dependencies()
-                        : dependencies;
-            } else {
-                modules[currentModule] = factory(
-                    ...dependencies.map((name) => modules[name]),
-                );
-            }
-        },
     });
-    modules.jquery = $;
-    modules.underscore = {};
-    for (const name of [
-        'SuitFace',
-        'StackCommand',
-        'GameValues',
-        'GameMechanics',
-        'Card',
-        'CardStack',
-        'Entity',
-        'Player',
-        'Dealer',
-        'Deck',
-        'Discard',
-        'MoneyMechanics',
-        'BlackJackMechanics',
-    ]) {
-        currentModule = name;
-        const filename = path.join(
-            __dirname,
-            '..',
-            'js',
-            'partials',
-            name + '.js',
-        );
-        vm.runInContext(fs.readFileSync(filename, 'utf8'), context, {
-            filename,
-        });
+    function loadModule(url) {
+        if (!moduleCache.has(url)) {
+            moduleCache.set(
+                url,
+                new vm.SourceTextModule(
+                    fs.readFileSync(fileURLToPath(url), 'utf8'),
+                    { context, identifier: url },
+                ),
+            );
+        }
+        return moduleCache.get(url);
     }
 
-    const {
-        GameValues: gameValues,
-        GameMechanics: gameMechanics,
-        MoneyMechanics: moneyMechanics,
-        BlackJackMechanics: blackjackMechanics,
-    } = modules;
+    const root = new vm.SourceTextModule(
+        `
+        export * as gameValues from './js/partials/GameValues.js';
+        export * as gameMechanics from './js/partials/GameMechanics.js';
+        export * as moneyMechanics from './js/partials/MoneyMechanics.js';
+        export * as blackjackMechanics from './js/partials/BlackJackMechanics.js';
+        export { Deck } from './js/partials/Deck.js';
+        export { Dealer } from './js/partials/Dealer.js';
+        export { Player } from './js/partials/Player.js';
+        export { Discard } from './js/partials/Discard.js';
+    `,
+        {
+            context,
+            identifier: new URL('../test-entry.js', import.meta.url).href,
+        },
+    );
+    await root.link((specifier, referencingModule) =>
+        loadModule(new URL(specifier, referencingModule.identifier).href),
+    );
+    await root.evaluate();
+    const modules = root.namespace;
+    const { gameValues, gameMechanics, moneyMechanics, blackjackMechanics } =
+        modules;
     function reset() {
         gameValues.commandQueue.reset();
         gameMechanics.makeEntities([
@@ -195,8 +182,8 @@ function createGame() {
     };
 }
 
-test('only legal actions are visible and deal is blocked during animation', () => {
-    const g = createGame();
+test('only legal actions are visible and deal is blocked during animation', async () => {
+    const g = await createGame();
     g.rig(['Eight', 'Ten', 'Eight', 'Seven', 'Two']);
     assert.equal(g.visible('deal'), true);
     assert.equal(g.visible('hit'), false);
@@ -215,8 +202,8 @@ test('only legal actions are visible and deal is blocked during animation', () =
     assert.equal(g.visible('hit'), false);
 });
 
-test('split hands play in order, double once, and settle their own bets', () => {
-    const g = createGame();
+test('split hands play in order, double once, and settle their own bets', async () => {
+    const g = await createGame();
     g.rig(['Eight', 'Ten', 'Eight', 'Seven', 'Three', 'Two', 'Ten', 'Ten']);
     g.move('deal');
     g.move('split');
@@ -243,8 +230,8 @@ test('split hands play in order, double once, and settle their own bets', () => 
     assert.equal(g.gameMechanics.player(0).cards.length, 2);
 });
 
-test('split aces producing 21 are ordinary hands, not natural blackjacks', () => {
-    const g = createGame();
+test('split aces producing 21 are ordinary hands, not natural blackjacks', async () => {
+    const g = await createGame();
     g.rig(['Ace', 'Ten', 'Ace', 'Six', 'King', 'Nine', 'Four']);
     g.move('deal');
     g.move('split');
@@ -255,8 +242,8 @@ test('split aces producing 21 are ordinary hands, not natural blackjacks', () =>
     assert.match(g.$('.db-message').content, /Hand 2 \(\$10\): Draw/);
 });
 
-test('bankroll and matching rank restrict extra wagers, including after splitting', () => {
-    const g = createGame();
+test('bankroll and matching rank restrict extra wagers, including after splitting', async () => {
+    const g = await createGame();
     g.gameMechanics.player().money = 20;
     g.rig(['Eight', 'Ten', 'Eight', 'Seven', 'Eight', 'Two']);
     g.move('deal');
@@ -268,15 +255,15 @@ test('bankroll and matching rank restrict extra wagers, including after splittin
     assert.equal(g.gameMechanics.player(0).bet, 10);
     assert.match(g.$('.db-message').content, /not available/);
 
-    const other = createGame();
+    const other = await createGame();
     other.rig(['Ten', 'Nine', 'King', 'Eight']);
     other.move('deal');
     assert.equal(other.visible('split'), false);
     assert.equal(other.visible('double'), true);
 });
 
-test('busted split hand does not end the round; remaining hand can win', () => {
-    const g = createGame();
+test('busted split hand does not end the round; remaining hand can win', async () => {
+    const g = await createGame();
     g.rig(['Eight', 'Ten', 'Eight', 'Seven', 'King', 'Two', 'Five', 'Ten']);
     g.move('deal');
     g.move('split');
@@ -291,27 +278,27 @@ test('busted split hand does not end the round; remaining hand can win', () => {
     assert.match(g.$('.db-message').content, /Hand 2 \(\$10\): You win/);
 });
 
-test('natural blackjack and dealer blackjack settle before player actions', () => {
-    const win = createGame();
+test('natural blackjack and dealer blackjack settle before player actions', async () => {
+    const win = await createGame();
     win.rig(['Ace', 'Nine', 'King', 'Seven']);
     win.move('deal');
     assert.equal(win.gameMechanics.player().money, 115);
     assert.equal(win.visible('hit'), false);
     assert.equal(win.visible('deal'), true);
-    const push = createGame();
+    const push = await createGame();
     push.rig(['Ace', 'Ace', 'King', 'King']);
     push.move('deal');
     assert.equal(push.gameMechanics.player().money, 100);
     assert.match(push.$('.db-message').content, /Draw/);
-    const lose = createGame();
+    const lose = await createGame();
     lose.rig(['Ten', 'Ace', 'Nine', 'King']);
     lose.move('deal');
     assert.equal(lose.gameMechanics.player().money, 90);
     assert.match(lose.$('.db-message').content, /Dealer blackjack/);
 });
 
-test('resplitting is limited to four hands and settles each wager', () => {
-    const g = createGame();
+test('resplitting is limited to four hands and settles each wager', async () => {
+    const g = await createGame();
     g.rig([
         'Eight',
         'Ten',
@@ -340,8 +327,8 @@ test('resplitting is limited to four hands and settles each wager', () => {
     assert.match(g.$('.db-message').content, /Hand 4 \(\$10\): Dealer wins/);
 });
 
-test('new game cancels pending card animations', () => {
-    const g = createGame();
+test('new game cancels pending card animations', async () => {
+    const g = await createGame();
     g.rig(['Eight', 'Ten', 'Eight', 'Seven', 'Two']);
     g.move('deal');
     g.blackjackMechanics.gameMove('hit');
@@ -356,8 +343,8 @@ test('new game cancels pending card animations', () => {
     assert.equal(g.$('.player-name').content, 'Player');
 });
 
-test('a double-down bust loses exactly twice the wager', () => {
-    const g = createGame();
+test('a double-down bust loses exactly twice the wager', async () => {
+    const g = await createGame();
     g.rig(['Ten', 'Ten', 'Nine', 'Seven', 'Five']);
     g.move('deal');
     g.move('double');
@@ -367,8 +354,8 @@ test('a double-down bust loses exactly twice the wager', () => {
     assert.match(g.$('.db-message').content, /Bust/);
 });
 
-test('insufficient funds prevent dealing another round', () => {
-    const g = createGame();
+test('insufficient funds prevent dealing another round', async () => {
+    const g = await createGame();
     g.gameMechanics.player().money = 10;
     g.rig(['Ten', 'Ace', 'Nine', 'King']);
     g.move('deal');
@@ -377,8 +364,8 @@ test('insufficient funds prevent dealing another round', () => {
     assert.match(g.$('.db-message').content, /Not enough money/);
 });
 
-test('AMD modules do not create implicit globals', () => {
-    const game = createGame();
+test('ES modules do not create implicit globals', async () => {
+    const game = await createGame();
     for (const name of [
         'GV',
         'GM',
