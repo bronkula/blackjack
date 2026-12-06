@@ -35,9 +35,6 @@ function getStrategy({ hand, upcard, availableMoves, count }) {
         ? tableCell === 'D' ? 'H' : 'S'
         : tableCell;
     const basicAction = cell === 'P' ? 'split' : resolveCell(cell, availableMoves);
-    const intendedBasicAction =
-        pairCell === 'P' ? 'split'
-            : cell === 'D' || cell === 'E' ? 'double' : basicAction;
     const limited = count.shoeSize !== 52 || count.trueCount === null;
     const deviation =
         !limited && !soft && basicAction !== 'split'
@@ -45,7 +42,7 @@ function getStrategy({ hand, upcard, availableMoves, count }) {
                 (row) =>
                     row.total === points &&
                     row.dealer === upcard.points &&
-                    (row.action !== 'double' || hasTwoCards),
+                    (row.action !== 'double' || (hasTwoCards && availableMoves.double)),
             )
             : undefined;
     const trueCountIndex = count.trueCount === null ? null : Math.floor(count.trueCount);
@@ -53,13 +50,9 @@ function getStrategy({ hand, upcard, availableMoves, count }) {
         deviation
             ? trueCountIndex >= deviation.index ? deviation.action : 'hit'
             : undefined;
-    const action =
-        countAction === 'double' && !availableMoves.double
-            ? 'hit'
-            : countAction ?? basicAction;
+    const action = countAction ?? basicAction;
     return {
         basicAction,
-        intendedBasicAction,
         countAction,
         action,
         index: deviation?.index,

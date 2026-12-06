@@ -4,32 +4,15 @@ import { getHandValue } from './HandValues.js';
 import { getStrategy } from './BlackJackStrategy.js';
 import {
     scenarios,
-    partialShuffle,
-    emptyShoe,
     noMoreDeals,
     signed,
     basicAdvice,
     countAdvice,
     agreementAdvice,
-    limitedAdvice,
-    unavailableAdvice,
-    unavailableCountAdvice,
 } from './CountingTexts.js';
 
-function strategyText(strategy, count) {
-    if (strategy.limited) {
-        return limitedAdvice(
-            strategy.action,
-            count.shoeSize !== 52 ? partialShuffle : emptyShoe,
-        );
-    }
-    if (strategy.countAction && strategy.countAction !== strategy.action) {
-        return unavailableCountAdvice(strategy);
-    }
+function strategyText(strategy) {
     if (strategy.action !== strategy.basicAction) return countAdvice(strategy);
-    if (strategy.intendedBasicAction !== strategy.basicAction) {
-        return unavailableAdvice(strategy.intendedBasicAction, strategy.action);
-    }
     return strategy.countAction
         ? agreementAdvice(strategy)
         : basicAdvice(strategy.action);
@@ -63,7 +46,6 @@ function renderLesson({
                 availableMoves,
                 count,
             }),
-            count,
         );
     } else if (
         (phase === 'finished' || phase === 'ready') && !availableMoves.deal

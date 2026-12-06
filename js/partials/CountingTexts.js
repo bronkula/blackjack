@@ -5,9 +5,7 @@ const scenarios = {
     finished: 'Strategy: deal the next hand.',
 };
 
-const partialShuffle = 'Count deviations paused after a partial shuffle.';
-const emptyShoe = 'Count deviations paused: no unseen cards remain.';
-const noMoreDeals = 'Strategy: start a new game; there is not enough money to deal.';
+const noMoreDeals = 'Strategy: start a new game.';
 
 function moveName(move) {
     return move === 'stay' ? 'stand' : move;
@@ -18,39 +16,22 @@ function signed(value) {
 }
 
 function basicAdvice(action) {
-    return `Strategy: ${moveName(action)}. Basic strategy; no count deviation listed here.`;
+    return `Strategy: ${moveName(action)}.`;
 }
 
 function countAdvice({ basicAction, action, trueCountIndex, index }) {
-    return `Strategy: normally ${moveName(basicAction)}; the Hi-Lo reference suggests ${moveName(action)} (TC ${signed(trueCountIndex)}; index ${signed(index)}).`;
+    return `Strategy: ${moveName(action)} (basic: ${moveName(basicAction)}; Hi-Lo TC ${signed(trueCountIndex)}; index ${signed(index)}).`;
 }
 
 function agreementAdvice({ action, trueCountIndex, index }) {
     return `Strategy: ${moveName(action)}. Basic and Hi-Lo reference agree (TC ${signed(trueCountIndex)}; index ${signed(index)}).`;
 }
 
-function limitedAdvice(action, reason) {
-    return `Strategy: ${moveName(action)}. Basic strategy. ${reason}`;
-}
-
-function unavailableAdvice(intended, action) {
-    return `Strategy: normally ${moveName(intended)}, but it is unavailable; ${moveName(action)} instead.`;
-}
-
-function unavailableCountAdvice({ basicAction, countAction, action }) {
-    return `Strategy: normally ${moveName(basicAction)}; the count suggests ${moveName(countAction)}, but it is unavailable. ${moveName(action)} instead.`;
-}
-
 export {
     scenarios,
-    partialShuffle,
-    emptyShoe,
     noMoreDeals,
     signed,
     basicAdvice,
     countAdvice,
     agreementAdvice,
-    limitedAdvice,
-    unavailableAdvice,
-    unavailableCountAdvice,
 };

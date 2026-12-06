@@ -411,6 +411,8 @@ test('insufficient funds prevent dealing another round', async () => {
     assert.equal(g.gameMechanics.player().money, 0);
     assert.equal(g.visible('deal'), false);
     assert.match(g.$('.db-message').content, /Not enough money/);
+    assert.match(g.$('.count-lesson-dialogue').content, /Strategy: start a new game\./);
+    assert.doesNotMatch(g.$('.count-lesson-dialogue').content, /not enough|unavailable/i);
 });
 
 test('ES modules do not create implicit globals', async () => {
@@ -503,8 +505,8 @@ test('deck shuffles reset the count and distinguish an incomplete shoe', async (
     const partial = game.cardCounting.getCount(deck.cards.length + 1);
     assert.equal(partial.shoeSize, 48);
     assert.equal(partial.exposedCards, 1);
-    assert.match(game.$('.count-lesson-dialogue').content, /Count deviations paused after a partial shuffle/);
-    assert.doesNotMatch(game.$('.count-lesson-dialogue').content, /relatively richer/);
+    assert.match(game.$('.count-lesson-dialogue').content, /Strategy: (hit|stand|double|split)\./);
+    assert.doesNotMatch(game.$('.count-lesson-dialogue').content, /paused|unavailable|partial shuffle|unseen cards/);
     assert.equal(game.cardCounting.getCount(0).trueCount, null);
 
     game.reset();
@@ -543,7 +545,9 @@ test('advice falls back when doubles or splits are unavailable', async () => {
     const game = await createGame();
     assert.equal(game.recommend(['Ace', 'Eight'], 'Six', { canDouble: false }).action, 'stay');
     assert.equal(game.recommend(['Six', 'Four'], 'Ten', { trueCount: 4 }).action, 'double');
-    assert.equal(game.recommend(['Six', 'Four'], 'Ten', { trueCount: 4, canDouble: false }).action, 'hit');
+    const blockedDouble = game.recommend(['Six', 'Four'], 'Ten', { trueCount: 4, canDouble: false });
+    assert.equal(blockedDouble.action, 'hit');
+    assert.equal(blockedDouble.countAction, undefined);
     assert.equal(game.recommend(['Two', 'Three', 'Five'], 'Ten', { trueCount: 4 }).action, 'hit');
     assert.equal(game.recommend(['Ace', 'Ace'], 'Five', { canSplit: false }).action, 'double');
     assert.equal(game.recommend(['Eight', 'Eight'], 'Ten', { canSplit: false, trueCount: -1 }).action, 'hit');
@@ -561,7 +565,7 @@ test('the simplified coach contrasts basic and count advice during play', async 
     const text = game.$('.count-lesson-dialogue').content;
     assert.match(text, /Running count: \+6/);
     assert.match(text, /Hand: hard 15\. Hand count \(Hi-Lo\): 0/);
-    assert.match(text, /normally hit; the Hi-Lo reference suggests stand \(TC \+7; index \+4\)/);
+    assert.match(text, /Strategy: stand \(basic: hit; Hi-Lo TC \+7; index \+4\)/);
     assert.equal(text.split('\n\n').length, 3);
     assert.doesNotMatch(text, /Deck:|Discard:|Last reveals:/);
     assert.equal(game.visible('hit'), true);
@@ -601,11 +605,40 @@ test('count-based double advice is omitted after a hit, but stand deviations rem
     assert.equal(game.recommend(['Ten', 'Two', 'Three'], 'Ten', { trueCount: 4 }).action, 'stay');
 });
 
-test('two-card hands still explain an unaffordable double', async () => {
-    const game = await createGame();
-    game.gameMechanics.player().money = 10;
-    game.rig(['Six', 'Ten', 'Four', 'Six']);
-    game.move('deal');
-    assert.match(game.$('.count-lesson-dialogue').content, /normally double, but it is unavailable; hit instead/);
-    assert.equal(game.visible('double'), false);
+test('two-card hands recommend legal fallbacks without mentioning blocked wagers', async () => {
+    for (const { ranks, action } of [
+        { ranks: ['Six', 'Ten', 'Four', 'Six'], action: 'hit' },
+        { ranks: ['Ace', 'Ten', 'Eight', 'Six'], action: 'stand' },
+        { ranks: ['Eight', 'Ten', 'Eight', 'Ten'], action: 'hit' },
+    ]) {
+        const game = await createGame();
+        game.gameMechanics.player().money = 10;
+        game.rig(ranks);
+        game.move('deal');
+        const text = game.$('.count-lesson-dialogue').content;
+        assert.match(text, new RegExp(`Strategy: ${action}\\.`));
+        assert.doesNotMatch(text, /double|split|unavailable|instead|cannot/i);
+        assert.equal(game.visible('double'), false);
+        assert.equal(game.visible('split'), false);
+    }
+});
+
+test('count-based doubles are mentioned only when the wager is available', async () => {
+    for (const canDouble of [false, true]) {
+        const game = await createGame();
+        game.rig(['Two', 'Three', 'Four', 'Five', 'Six', 'Six', 'Six', 'Six', 'Ten', 'Four', 'Ten']);
+        game.move('deal');
+        game.move('hit');
+        game.move('stay');
+        if (!canDouble) game.gameMechanics.player().money = 10;
+        game.move('deal');
+        const text = game.$('.count-lesson-dialogue').content;
+        assert.equal(game.visible('double'), canDouble);
+        if (canDouble) {
+            assert.match(text, /Strategy: double \(basic: hit; Hi-Lo TC \+9; index \+4\)/);
+        } else {
+            assert.match(text, /Strategy: hit\./);
+            assert.doesNotMatch(text, /double|unavailable|instead|cannot/i);
+        }
+    }
 });
