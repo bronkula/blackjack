@@ -1,21 +1,25 @@
-define(['CardStack'],function(){
-
-    Entity = function(id,name,x,y){
+define(['CardStack'], function (CardStack) {
+    const Entity = function (id, name, x, y) {
         this.id = id;
         this.name = name;
         this.stacks = [];
-        this.pos = { x:x, y:y };
+        this.pos = { x, y };
     };
-    Entity.prototype.makeStacks = function(num){
+    Entity.prototype.makeStacks = function (count) {
         this.stacks = [];
-        for(let i = 0; i<num; i++) {
-            this.stacks[i] = new CardStack(this,i,this.pos.x,this.pos.y);
+        for (let index = 0; index < count; index++) {
+            this.stacks[index] = new CardStack(
+                this,
+                index,
+                this.pos.x,
+                this.pos.y,
+            );
         }
         return this;
     };
-    Entity.prototype.cards = function(){
+    Entity.prototype.cards = function () {
         return this.stacks[0];
-    }
+    };
 
     return Entity;
 });

@@ -1,32 +1,35 @@
-define(['GameValues','GameMechanics'],function(GV,GM){
+define(['GameValues', 'GameMechanics', 'jquery'], function (
+    gameValues,
+    gameMechanics,
+    $,
+) {
+    const moneyMechanics = {};
 
-    const MM = {};
-
-    MM.changeMoney = function(type, bet) {
-        if(type==0){
-            GM.player().money -= bet;
+    moneyMechanics.changeMoney = function (payout, bet) {
+        if (payout == gameValues.payouts.loss) {
+            gameMechanics.player().money -= bet;
         }
-        if(type==1){
-            GM.player().money += bet;
+        if (payout == gameValues.payouts.win) {
+            gameMechanics.player().money += bet;
         }
-        if(type==2){
-            GM.player().money += Math.ceil(bet * 1.5);
+        if (payout == gameValues.payouts.blackjack) {
+            gameMechanics.player().money += Math.ceil(bet * 1.5);
         }
     };
 
-    MM.makeMoney = function(){
-        GM.player().money = 100;
-        GM.player().currentbet = 10;
-        GM.player().basebet = 10;
+    moneyMechanics.makeMoney = function () {
+        gameMechanics.player().money = gameValues.initialMoney;
+        gameMechanics.player().currentBet = gameValues.initialBet;
+        gameMechanics.player().baseBet = gameValues.initialBet;
     };
-    MM.resetBet = function() {
-        GM.player().currentbet = GM.player().basebet;
-    };
-
-    MM.drawMoney = function(){
-        $(".db-money .db-value").html(GM.player().money);
-        $(".db-bet .db-value").html(GM.player().currentbet);
+    moneyMechanics.resetBet = function () {
+        gameMechanics.player().currentBet = gameMechanics.player().baseBet;
     };
 
-    return MM;
+    moneyMechanics.drawMoney = function () {
+        $('.db-money .db-value').html(gameMechanics.player().money);
+        $('.db-bet .db-value').html(gameMechanics.player().currentBet);
+    };
+
+    return moneyMechanics;
 });

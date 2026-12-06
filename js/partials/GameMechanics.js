@@ -1,85 +1,77 @@
-define(['GameValues'],function(GV){
+define(['GameValues', 'jquery'], function (gameValues, $) {
+    const gameMechanics = {};
 
-    GM = {};
-
-    GM.makeEntities = function(arr){
-        GV.entities = [];
-        while(arr.length) {
-            GV.entities.push(arr.shift());
+    gameMechanics.makeEntities = function (entities) {
+        gameValues.entities = [];
+        while (entities.length) {
+            gameValues.entities.push(entities.shift());
         }
     };
 
-
-
-    GM.writeMsg = function(msg) {
-        $(".db-message").html(msg);
+    gameMechanics.writeMsg = function (message) {
+        $('.db-message').html(message);
     };
-    GM.addMsg = function(msg) {
-        $(".db-message").append(msg);
+    gameMechanics.addMsg = function (message) {
+        $('.db-message').append(message);
     };
 
-
-
-    GM.getEntity = function(e,c){
-        if(c===undefined) return GV.entities[e];
-        else return GV.entities[e].stacks[c];
+    gameMechanics.getEntity = function (entityId, stackIndex) {
+        if (stackIndex === undefined) return gameValues.entities[entityId];
+        else return gameValues.entities[entityId].stacks[stackIndex];
     };
 
-
-
-    // Each of these can be passed a number to return a stack of theirs, instead of themselves.
-    GM.deck = function(){
-        return GM.getEntity(0,arguments[0]);
+    // Omit the stack index to access the entity rather than an individual hand.
+    gameMechanics.deck = function (stackIndex) {
+        return gameMechanics.getEntity(gameValues.entityIds.deck, stackIndex);
     };
-    GM.dealer = function(){
-        return GM.getEntity(1,arguments[0]);
+    gameMechanics.dealer = function (stackIndex) {
+        return gameMechanics.getEntity(gameValues.entityIds.dealer, stackIndex);
     };
-    GM.player = function(){
-        return GM.getEntity(2,arguments[0]);
+    gameMechanics.player = function (stackIndex) {
+        return gameMechanics.getEntity(gameValues.entityIds.player, stackIndex);
     };
-    GM.discard = function(){
-        return GM.getEntity(3,arguments[0]);
+    gameMechanics.discard = function (stackIndex) {
+        return gameMechanics.getEntity(
+            gameValues.entityIds.discard,
+            stackIndex,
+        );
     };
 
+    gameMechanics.setStackPosition = function (card, position) {
+        position =
+            position === undefined ? card.stack.cards.length - 1 : position;
 
-
-
-
-
-    // This function should be modified for each new game
-    // Containing the way in which each stack will orient its cards
-    GM.setStackPosition = function(card,position) {
-        position = position===undefined ? card.stack.cards.length-1 : position;
-
-        card.pos.z = (60 * (card.entity().id)) + card.stack.cards.length;
-        if(card.entity().name=="Deck") 
-        {
+        card.pos.z =
+            gameValues.entityZIndexGap * card.entity().id +
+            card.stack.cards.length;
+        if (card.entity().name == 'Deck') {
             card.setPos(
-                card.stack.pos.x + Math.floor(position/GV.stackModulo)*2, 
-                card.stack.pos.y - Math.floor(position/GV.stackModulo)*2
-                );
+                card.stack.pos.x +
+                    Math.floor(position / gameValues.stackModulo) *
+                        gameValues.stackOffset,
+                card.stack.pos.y -
+                    Math.floor(position / gameValues.stackModulo) *
+                        gameValues.stackOffset,
+            );
             card.pos.z = position;
-        }
-        else if(card.entity().name=="Discard")
-        {
+        } else if (card.entity().name == 'Discard') {
             card.setPos(
-                card.stack.pos.x + ((card.stack.cards.length-1) * ((GV.cardWidth/10) + GV.cardGap)),
-                card.stack.pos.y
-                );
-        }
-        else
-        {
+                card.stack.pos.x +
+                    (card.stack.cards.length - 1) *
+                        (gameValues.cardWidth / 10 + gameValues.cardGap),
+                card.stack.pos.y,
+            );
+        } else {
             card.setPos(
-                card.stack.pos.x + ((card.stack.cards.length-1) * ((GV.cardWidth) + GV.cardGap)),
-                card.stack.pos.y
-                );
+                card.stack.pos.x +
+                    (card.stack.cards.length - 1) *
+                        (gameValues.cardWidth + gameValues.cardGap),
+                card.stack.pos.y,
+            );
         }
         card.drawPos();
         return card;
     };
 
-
-
-
-    return GM;
+    return gameMechanics;
 });

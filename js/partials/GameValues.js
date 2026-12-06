@@ -1,52 +1,55 @@
-define(['jquery','StackCommand'],function(j,SC){
-// DATABASE
-    // Random important heights lengths widths shits
-    GV = {};
+define(['jquery', 'StackCommand'], function ($, StackCommand) {
+    const gameValues = {};
 
+    gameValues.gameVersion = 0.6;
+    gameValues.creator = 'Hamilton Cline';
+    gameValues.creatorEmail = 'hamdiggy@gmail.com';
+    gameValues.creatorWebsite = 'http://www.hamiltondraws.com';
 
-    GV.gameVersion = 0.6;
-    GV.creator = "Hamilton Cline";
-    GV.creatorEmail = "hamdiggy@gmail.com";
-    GV.creatorwebsite = "http://www.hamiltondraws.com";
+    gameValues.entityIds = { deck: 0, dealer: 1, player: 2, discard: 3 };
+    gameValues.payouts = { loss: 0, win: 1, blackjack: 2, draw: -1 };
+    gameValues.animationDelays = { deal: 100, dealer: 200, immediate: 0 };
+    gameValues.initialMoney = 100;
+    gameValues.initialBet = 10;
+    gameValues.maxHands = 4;
+    gameValues.dealerStandPoints = 17;
+    gameValues.entityZIndexGap = 60;
+    gameValues.stackOffset = 2;
 
-    GV.stackModulo = 5;
-    GV.cardFontSize = 30;
-    GV.cardWidth = GV.cardFontSize*1.6666;
-    GV.cardHeight = GV.cardFontSize*2.3333;
+    gameValues.stackModulo = 5;
+    gameValues.cardFontSize = 30;
+    gameValues.cardWidth = gameValues.cardFontSize * 1.6666;
+    gameValues.cardHeight = gameValues.cardFontSize * 2.3333;
 
-    GV.rowGap = 30;
-    GV.cardGap = 5;
+    gameValues.rowGap = 30;
+    gameValues.cardGap = 5;
 
-    GV.deckTop = GV.rowGap;
-    GV.deckLeft = GV.rowGap;
+    gameValues.deckTop = gameValues.rowGap;
+    gameValues.deckLeft = gameValues.rowGap;
 
-    GV.dealerTop = GV.deckTop + GV.cardHeight + GV.rowGap;
-    GV.dealerLeft = GV.deckLeft/2;
+    gameValues.dealerTop =
+        gameValues.deckTop + gameValues.cardHeight + gameValues.rowGap;
+    gameValues.dealerLeft = gameValues.deckLeft / 2;
 
-    GV.playerTop = GV.dealerTop + GV.cardHeight + GV.rowGap;
-    GV.playerLeft = GV.deckLeft/2;
+    gameValues.playerTop =
+        gameValues.dealerTop + gameValues.cardHeight + gameValues.rowGap;
+    gameValues.playerLeft = gameValues.deckLeft / 2;
 
-    GV.discardTop = GV.playerTop + GV.cardHeight + GV.rowGap;
-    GV.discardLeft = 0;
+    gameValues.discardTop =
+        gameValues.playerTop + gameValues.cardHeight + gameValues.rowGap;
+    gameValues.discardLeft = 0;
 
-    GV.playerMoney = 100;
-    GV.playerBet = 10;
+    gameValues.playerMoney = gameValues.initialMoney;
+    gameValues.playerBet = gameValues.initialBet;
 
+    gameValues.entities = [];
 
+    gameValues.commandQueue = new StackCommand();
 
-    GV.entities = [];
+    gameValues.viewGame = $('.view-game');
+    gameValues.viewCards = $('.view-cards');
+    gameValues.viewControls = $('.view-controls');
+    gameValues.viewStats = $('.view-stats');
 
-
-
-    // StackCommand object for use by anyone
-    GV.cmdStack = new SC();
-
-
-
-    GV.viewGame = $(".view-game");
-    GV.viewCards = $(".view-cards");
-    GV.viewControls = $(".view-controls");
-    GV.viewStats = $(".view-stats");
-
-    return GV;
+    return gameValues;
 });

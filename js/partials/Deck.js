@@ -1,11 +1,10 @@
-define(['Entity'],function(Entity){
-    
-    Deck = function(id,name,x,y){
-        Entity.apply(this,arguments);
+define(['Entity'], function (Entity) {
+    const Deck = function (id, name, x, y) {
+        Entity.apply(this, arguments);
         this.id = id;
         this.name = name;
         this.stacks = [];
-        this.pos = { x:x,y:y };
+        this.pos = { x, y };
     };
 
     Deck.prototype = Entity.prototype;
