@@ -17,19 +17,23 @@ function resolveCell(cell, availableMoves) {
 
 function getStrategy({ hand, upcard, availableMoves, count }) {
     const { points, soft } = getHandValue(hand.cards);
+    const hasTwoCards = hand.cards.length === 2;
     const column = upcard.points - 2;
     const totalCell = points >= 21 ? 'S' : soft
         ? softStrategy[points][column]
         : points < 8 ? 'H' : points >= 17 ? 'S' : hardStrategy[points][column];
     const pairCell =
-        hand.cards.length === 2 &&
+        hasTwoCards &&
         hand.cards[0].face.value === hand.cards[1].face.value
             ? pairStrategy[hand.cards[0].face.points]?.[column]
             : undefined;
-    const cell =
+    const tableCell =
         pairCell === 'P'
             ? availableMoves.split ? 'P' : totalCell
             : pairCell ?? totalCell;
+    const cell = !hasTwoCards && (tableCell === 'D' || tableCell === 'E')
+        ? tableCell === 'D' ? 'H' : 'S'
+        : tableCell;
     const basicAction = cell === 'P' ? 'split' : resolveCell(cell, availableMoves);
     const intendedBasicAction =
         pairCell === 'P' ? 'split'
@@ -38,7 +42,10 @@ function getStrategy({ hand, upcard, availableMoves, count }) {
     const deviation =
         !limited && !soft && basicAction !== 'split'
             ? countDeviations.find(
-                (row) => row.total === points && row.dealer === upcard.points,
+                (row) =>
+                    row.total === points &&
+                    row.dealer === upcard.points &&
+                    (row.action !== 'double' || hasTwoCards),
             )
             : undefined;
     const trueCountIndex = count.trueCount === null ? null : Math.floor(count.trueCount);

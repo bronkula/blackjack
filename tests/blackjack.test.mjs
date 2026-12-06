@@ -259,10 +259,36 @@ test('split aces producing 21 are ordinary hands, not natural blackjacks', async
     g.move('deal');
     g.move('split');
     assert.equal(g.$('.player-name').content, 'Hand 2 of 2');
-    g.move('stay');
+    assert.equal(g.visible('deal'), true);
+    assert.equal(g.visible('stay'), false);
     assert.equal(g.gameMechanics.player().money, 110);
     assert.match(g.$('.db-message').content, /Hand 1 \(\$10\): You win/);
     assert.match(g.$('.db-message').content, /Hand 2 \(\$10\): Draw/);
+});
+
+test('split aces take one card each, cannot resplit, and reset for the next deal', async () => {
+    const game = await createGame();
+    game.rig(['Ace', 'Ten', 'Ace', 'Seven', 'Ace', 'Five']);
+    game.move('deal');
+    game.move('split');
+    const hands = game.gameMechanics.player().stacks;
+    assert.equal(hands[0].cards.length, 2);
+    assert.equal(hands[1].cards.length, 2);
+    assert.equal(hands[0].points, 12);
+    assert.equal(hands[1].points, 16);
+    assert.equal(hands.filter((hand) => hand.cards.length).length, 2);
+    assert.equal(game.gameMechanics.player().money, 80);
+    assert.equal(game.visible('deal'), true);
+    for (const move of ['hit', 'stay', 'double', 'split']) {
+        assert.equal(game.visible(move), false);
+    }
+    game.move('split');
+    assert.equal(hands.filter((hand) => hand.cards.length).length, 2);
+    game.rig(['Two', 'Ten', 'Three', 'Seven', 'Four']);
+    game.move('deal');
+    game.move('hit');
+    assert.equal(hands[0].cards.length, 3);
+    assert.equal(game.visible('hit'), true);
 });
 
 test('bankroll and matching rank restrict extra wagers, including after splitting', async () => {
@@ -540,4 +566,46 @@ test('the simplified coach contrasts basic and count advice during play', async 
     assert.doesNotMatch(text, /Deck:|Discard:|Last reveals:/);
     assert.equal(game.visible('hit'), true);
     assert.equal(game.visible('stay'), true);
+});
+
+test('after a hit the coach uses hard and soft fallbacks without mentioning double', async () => {
+    const hard = await createGame();
+    hard.rig(['Two', 'Ten', 'Three', 'Six', 'Four']);
+    hard.move('deal');
+    hard.move('hit');
+    assert.match(hard.$('.count-lesson-dialogue').content, /Strategy: hit/);
+    assert.doesNotMatch(hard.$('.count-lesson-dialogue').content, /double|unavailable/i);
+    assert.equal(hard.visible('double'), false);
+
+    const soft = await createGame();
+    soft.rig(['Ace', 'Ten', 'Two', 'Six', 'Five']);
+    soft.move('deal');
+    soft.move('hit');
+    assert.match(soft.$('.count-lesson-dialogue').content, /Strategy: stand/);
+    assert.doesNotMatch(soft.$('.count-lesson-dialogue').content, /double|unavailable/i);
+});
+
+test('count-based double advice is omitted after a hit, but stand deviations remain', async () => {
+    const game = await createGame();
+    game.rig(['Two', 'Three', 'Four', 'Five', 'Six', 'Six', 'Six', 'Two', 'Ten', 'Three', 'Ten', 'Five']);
+    game.move('deal');
+    game.move('hit');
+    game.move('stay');
+    game.move('deal');
+    game.move('hit');
+    const text = game.$('.count-lesson-dialogue').content;
+    assert.match(text, /Running count: \+9/);
+    assert.match(text, /Hand: hard 10/);
+    assert.match(text, /Strategy: hit/);
+    assert.doesNotMatch(text, /double|unavailable/i);
+    assert.equal(game.recommend(['Ten', 'Two', 'Three'], 'Ten', { trueCount: 4 }).action, 'stay');
+});
+
+test('two-card hands still explain an unaffordable double', async () => {
+    const game = await createGame();
+    game.gameMechanics.player().money = 10;
+    game.rig(['Six', 'Ten', 'Four', 'Six']);
+    game.move('deal');
+    assert.match(game.$('.count-lesson-dialogue').content, /normally double, but it is unavailable; hit instead/);
+    assert.equal(game.visible('double'), false);
 });

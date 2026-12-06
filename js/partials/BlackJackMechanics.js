@@ -19,7 +19,7 @@ import { renderLesson } from './CountingCoach.js';
 import { getHandValue } from './HandValues.js';
 /**
  * @typedef {'ready'|'dealing'|'playing'|'dealer'|'finished'} RoundPhase
- * @typedef {import('./CardStack.js').CardStackState & {bet: number, isSplit: boolean, result: string|null}} PlayerHand
+ * @typedef {import('./CardStack.js').CardStackState & {bet: number, isSplit: boolean, splitAces: boolean, result: string|null}} PlayerHand
  */
 /** @type {RoundPhase} */
 let phase;
@@ -45,7 +45,7 @@ function canMove(move) {
             player.money >= player.baseBet
         );
     }
-    if (phase !== 'playing') return false;
+    if (phase !== 'playing' || hand.splitAces) return false;
     if (move === 'hit' || move === 'stay') return true;
     if (move === 'double') {
         return (
@@ -218,9 +218,12 @@ function dealerTurn() {
 function nextHand() {
     if (activeHandIndex + 1 < hands.length) {
         activeHandIndex++;
+        if (active().points >= 21 || active().splitAces) {
+            nextHand();
+            return;
+        }
         phase = 'playing';
         updateDisplay();
-        if (active().points >= 21) nextHand();
     } else {
         phase = 'dealer';
         updateDisplay();
@@ -244,6 +247,7 @@ function deal() {
     activeHandIndex = 0;
     hands[0].bet = getPlayer().baseBet;
     hands[0].isSplit = false;
+    hands[0].splitAces = false;
     hands[0].result = null;
     hands[0].points = 0;
     getDealer(0).points = 0;
@@ -298,6 +302,7 @@ function split() {
         )[0];
     next.bet = hand.bet;
     next.isSplit = hand.isSplit = true;
+    next.splitAces = hand.splitAces = hand.firstCard().face.value === 0;
     next.result = null;
     hand.tradeCard(next, 1);
     setStackPosition(next.firstCard(), 0);
@@ -317,9 +322,12 @@ function split() {
             next.cards.forEach((card) => {
                 card.view.css('visibility', 'hidden');
             });
-            phase = 'playing';
-            updateDisplay();
-            if (hand.points >= 21) nextHand();
+            if (hand.points >= 21 || hand.splitAces) {
+                nextHand();
+            } else {
+                phase = 'playing';
+                updateDisplay();
+            }
         }, animationDelays.deal);
 }
 
