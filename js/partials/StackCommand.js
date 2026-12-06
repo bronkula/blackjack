@@ -60,6 +60,11 @@ define(function(){
         clearTimeout(this.timer);
         this.timer = false;
     };
+    StackCommand.prototype.reset = function(){
+        this.clearTimer();
+        this.commands = [];
+        this.currentcommand = false;
+    };
     
     return StackCommand;
 });

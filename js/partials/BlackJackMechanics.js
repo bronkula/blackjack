@@ -1,318 +1,275 @@
-define(['GameMechanics','MoneyMechanics'],
-    function(GM,MM){
+define(['GameValues','GameMechanics','MoneyMechanics'],
+    function(GV,GM,MM){
 
-    BM = {};
+    var BM = {}, phase, hands, activeHand;
 
-    BM.checkScenario = function(){
-        var d = GM.dealer(0), p = GM.player(0);
-        // console.log(d.points,p.points)
-        result = false;
-        
-        if(d.points==21)
-        {
-            if(p.points==21)
-            {
-                // console.log("Scenario 1")
-                GM.writeMsg("It's a Draw!");
-            }
-            else if(d.cards.length==2)
-            {
-                // console.log("Scenario 2")
-                GM.writeMsg("Dealer Blackjack! You Lose!");
-                MM.changeMoney(0);
-            }
-            else
-            {
-                // console.log("Scenario 3")
-                GM.writeMsg("Dealer 21! You Lose!");
-                MM.changeMoney(0);
-            }
-        }
-        else if(p.cards.length==2 && p.points==21)
-        {
-                // console.log("Scenario 4")
-            GM.writeMsg("Blackjack! You Win!");
-            MM.changeMoney(2);
-        }
-        else if(d.points>21)
-        {
-                // console.log("Scenario 5")
-            GM.writeMsg("Dealer Busts! You Win!");
-            MM.changeMoney(1);
-        }
-        else if(p.points>21)
-        {
-                // console.log("Scenario 6")
-            GM.writeMsg("Player Busts! You Lose");
-            MM.changeMoney(0);
-        }
-        else if(d.points>16 && !d.firstCard().facedown)
-        {
-            if(d.points>p.points)
-            {
-                // console.log("Scenario 7")
-                GM.writeMsg("Dealer Wins! You Lose!");
-                MM.changeMoney(0);
-            }
-            else if(d.points==p.points)
-            {
-                // console.log("Scenario 8")
-                GM.writeMsg("It's a Draw!");
-            }
-            else
-            {
-                // console.log("Scenario 9")
-                GM.writeMsg("You Win!");
-                MM.changeMoney(1);
-            }
-        }
-        else if(p.points==21 && !d.firstCard().facedown)
-        {
-                // console.log("Scenario 10")
-            GM.writeMsg("21!");
-            result = true;
-        }
-        else
-        {
-            // GM.writeMsg("No Change");
-                // console.log("Scenario 11")
-            result = true;
-        }
-
-        // Code to run if the deal is over
-        if(!result) {
-            d.firstCard().removeFaceDown();
-            MM.resetBet();
-            MM.drawMoney();
-            // discardHands();
-        }
-        BM.writePoints();
-        // GM.addMsg("<br>Dealer is showing "+dealerScore()+"<br>You are showing "+playerScore());
-        return result;
-    };
-
-
-
-
-    // Points handling
-    BM.dealerPoint = function(){
-        return GM.dealer(0).firstCard().facedown ? GM.dealer(0).cards[1].face.points : GM.dealer(0).points;
-    };
-    BM.playerPoint = function(){
-        return GM.player(0).points;
-    };
-
-    BM.writePoints = function(){
-        $(".title-dealer .title-points").html(BM.dealerPoint());
-        $(".title-player .title-points").html(BM.playerPoint());
-        // GM.addMsg("<br>Dealer is showing "+dealerScore()+"<br>You are showing "+playerScore());
+    function active() {
+        return hands[activeHand];
     }
 
+    function committedBet() {
+        return hands.reduce(function(total, hand){ return total + hand.bet; }, 0);
+    }
 
+    function canMove(move) {
+        var hand = active(), player = GM.player();
+        if(move === 'deal') {
+            return (phase === 'ready' || phase === 'finished') && player.money >= player.basebet;
+        }
+        if(phase !== 'playing') return false;
+        if(move === 'hit' || move === 'stay') return true;
+        if(move === 'double') {
+            return hand.cards.length === 2 && player.money - committedBet() >= hand.bet;
+        }
+        if(move === 'split') {
+            return hand.cards.length === 2 &&
+                hand.cards[0].face.value === hand.cards[1].face.value &&
+                hands.length < player.stacks.length &&
+                player.money - committedBet() >= hand.bet;
+        }
+        return false;
+    }
 
-    // Move mechanics
-    BM.gameMove = function(str) {
-        if(
-            !GM.deck(0).cards.length &&
-            !GM.dealer(0).cards.length &&
-            !GM.player(0).cards.length &&
-            !GM.discard(0).cards.length
-            ) {
-            GM.deck(0).freshDeck().shuffle().shuffle();
+    function updateControls() {
+        var moves = {
+            deal: '.js-dealinitial',
+            hit: '.js-hitplayer',
+            stay: '.js-stayplayer',
+            double: '.js-doubledown',
+            split: '.js-splitcards'
+        };
+        Object.keys(moves).forEach(function(move){
+            $(moves[move]).toggleClass('unavailable', !canMove(move));
+        });
+    }
+
+    function updateDisplay() {
+        var dealer = GM.dealer(0), hand = active();
+        var dealerPoints = '';
+        if(dealer.cards.length >= 2) {
+            dealerPoints = dealer.firstCard().facedown ? dealer.cards[1].face.points : dealer.points;
+        }
+        $('.title-dealer .title-points').html(dealerPoints);
+        $('.title-player .title-points').html(hand ? hand.points : '');
+        $('.player-name').html(hands.length > 1 ? 'Hand ' + (activeHand + 1) + ' of ' + hands.length : 'Player');
+        hands.forEach(function(playerHand, index){
+            playerHand.cards.forEach(function(card){
+                card.view.css('visibility', index === activeHand ? 'visible' : 'hidden');
+            });
+        });
+        GM.player().currentbet = hand && phase !== 'finished' ? hand.bet : GM.player().basebet;
+        MM.drawMoney();
+        updateControls();
+    }
+
+    function setPhase(value) {
+        phase = value;
+        updateControls();
+    }
+
+    function drawTo(hand, faceUp) {
+        if(!GM.deck(0).cards.length) {
+            GM.discard(0).gatherCards(GM.deck(0));
+            GM.deck(0).shuffle().shuffle();
         }
         if(!GM.deck(0).cards.length) {
-            BM.gatherDiscard();
+            GM.writeMsg('No cards left to finish the round. Start a new game.');
+            throw new Error('No cards left to finish the round');
         }
-
-        GM.writeMsg("&nbsp;");
-
-        switch(str) {
-            case "deal":
-                BM.dealInitial();
-                break;
-            case "hit":
-                BM.hitPlayer();
-                break;
-            case "double":
-                BM.doublePlayer();
-                break;
-            case "stay":
-                BM.stayPlayer();
-                break;
-            case "split":
-                BM.splitPlayer();
-                break;
-        }
+        var card = GM.deck(0).dealTo(hand);
+        card.view.css('visibility', 'visible');
+        if(faceUp) card.removeFaceDown();
+        GM.setStackPosition(card);
+        return card;
     }
-    BM.dealInitial = function(){
-        if(GM.dealer(0).cards.length || GM.player(0).cards.length) {
-            if(GM.dealer(0).firstCard().facedown) {
-                GM.writeMsg("Finish the hand first");
-                return;
+
+    function score(hand) {
+        var total = 0, aces = 0;
+        hand.cards.forEach(function(card){
+            if(card.face.value === 0) {
+                total += 11;
+                aces++;
             } else {
-                GV.cmdStack.addCmd(BM.discardHands,150);
+                total += card.face.points;
             }
+        });
+        while(total > 21 && aces) {
+            total -= 10;
+            aces--;
         }
-        if(GM.deck(0).cards.length || GM.discard(0).cards.length) {
-            if(GM.deck(0).cards.length<4){
-                BM.gatherDiscard();
+        hand.points = total;
+        hand.soft = aces > 0;
+    }
+
+    function natural(hand) {
+        return !hand.isSplit && hand.cards.length === 2 && hand.points === 21;
+    }
+
+    function finishRound() {
+        var dealer = GM.dealer(0), dealerNatural = natural(dealer);
+        var messages = [];
+        dealer.firstCard().removeFaceDown();
+        hands.forEach(function(hand, index){
+            var result, type;
+            if(hand.points > 21) {
+                result = 'Bust! You lose';
+                type = 0;
+            } else if(dealerNatural) {
+                result = natural(hand) ? 'Draw' : 'Dealer blackjack! You lose';
+                type = natural(hand) ? -1 : 0;
+            } else if(natural(hand)) {
+                result = 'Blackjack! You win';
+                type = 2;
+            } else if(dealer.points > 21 || hand.points > dealer.points) {
+                result = 'You win';
+                type = 1;
+            } else if(hand.points === dealer.points) {
+                result = 'Draw';
+                type = -1;
+            } else {
+                result = 'Dealer wins';
+                type = 0;
             }
-            GV.cmdStack.addCmd(function(){
-                GM.setStackPosition(
-                    GM.deck(0).dealTo(GM.player(0)).removeFaceDown()
-                    );
-            },100)
-            .addCmd(function(){
-                GM.setStackPosition(
-                    GM.deck(0).dealTo(GM.dealer(0))
-                    // .removeFaceDown()
-                    );
-            },100)
-            .addCmd(function(){
-                GM.setStackPosition(
-                    GM.deck(0).dealTo(GM.player(0)).removeFaceDown()
-                    );
-            },100)
-            .addCmd(function(){
-                GM.setStackPosition(
-                    GM.deck(0).dealTo(GM.dealer(0)).removeFaceDown()
-                    );
-            },100)
-            .addCmd(function(){
-                BM.checkHand(GM.player(0));
-                BM.checkHand(GM.dealer(0));
-                BM.checkScenario();
-            },0);
-        }
-    };
-    BM.hitPlayer = function(){
-        if(!GM.dealer(0).firstCard().facedown){
-            GM.writeMsg("Game Over<br>Deal a New Hand");
+            if(type !== -1) MM.changeMoney(type, hand.bet);
+            hand.result = result;
+            messages.push((hands.length > 1 ? 'Hand ' + (index + 1) + ' ($' + hand.bet + '): ' : '') + result);
+        });
+        phase = 'finished';
+        GM.writeMsg(messages.join('<br>'));
+        if(GM.player().money < GM.player().basebet) GM.addMsg('<br>Not enough money to deal. Start a new game.');
+        updateDisplay();
+    }
+
+    function dealerTurn() {
+        var dealer = GM.dealer(0);
+        dealer.firstCard().removeFaceDown();
+        updateDisplay();
+        if(hands.every(function(hand){ return hand.points > 21; }) || dealer.points >= 17) {
+            finishRound();
             return;
         }
-        if(GM.deck(0).cards.length || GM.discard(0).cards.length) {
-            GV.cmdStack.addCmd(function(){
-                GM.setStackPosition(
-                    GM.deck(0).dealTo(GM.player(0)).removeFaceDown()
-                    );
-                BM.checkHand(GM.player(0));
-                BM.checkScenario();
-            },100);
-        }
-    };
-    BM.doublePlayer = function(){
-        if(GM.player(0).cards.length==2) {
-            MM.doubleDown();
-            GV.cmdStack.addCmd(function(){
-                GM.setStackPosition(
-                    GM.deck(0).dealTo(GM.player(0)).removeFaceDown()
-                    );
-                BM.checkHand(GM.player(0));
-                BM.checkScenario();
-                
-                BM.stayPlayer();
-            },100)
+        GV.cmdStack.addCmd(function(){
+            drawTo(dealer, true);
+            score(dealer);
+            dealerTurn();
+        }, 200);
+    }
+
+    function nextHand() {
+        if(activeHand + 1 < hands.length) {
+            activeHand++;
+            phase = 'playing';
+            updateDisplay();
+            if(active().points >= 21) nextHand();
         } else {
-            GM.writeMsg("Can't Double Down Now");
-            return;
+            phase = 'dealer';
+            updateDisplay();
+            dealerTurn();
         }
-    };
-    BM.stayPlayer = function(){
-        if(!GM.dealer(0).firstCard().facedown){
-            GM.writeMsg("Game Over<br>Deal a New Hand");
-            return;
-        }
-        if(GM.deck(0).cards.length || GM.discard(0).cards.length) {
-            BM.playDealer();
-        }
-    };
-
-
-
-
-// GAME FUNCTIONS
-    BM.checkHand = function(hand){
-        hand.points = 0;
-        hand.soft = false;
-        for(var i=0,l=hand.cards.length; i<l; i++) {
-            BM.checkCard(hand,hand.cards[i]);
-        }
-    };
-    BM.checkCard = function(hand,card){
-        // calculate aces
-        if(card.face.value==0) {
-            if(hand.points+11<=21) {
-                // console.log("made it soft")
-                hand.points += 11;
-                hand.soft = true;
-            } else if(hand.soft && hand.points+1<21) {
-                // console.log("unsoftened")
-                hand.points += 1;
-                hand.soft = true;
-            } else {
-                // console.log("hard")
-                hand.points++;
-                hand.soft = false;
-            }
-        } 
-        // add other cards
-        else {
-            hand.points += card.face.points;
-        }
-
-        if(hand.soft && hand.points>21) {
-            hand.points -= 10;
-            hand.soft = false;
-        }
-
-    };
-
-
-
-    // Dealer Mechanics
-    BM.playDealer = function(){
-        GM.dealer(0).cards[0].removeFaceDown();
-        GV.cmdStack.addCmd(BM.makeDealerChoice,10);
-    };
-    BM.makeDealerChoice = function(){
-        if(!GM.deck(0).cards.length) {
-            BM.gatherDiscard();
-        }
-        if(BM.checkScenario()) {
-            GM.setStackPosition(
-                GM.deck(0).dealTo(GM.dealer(0)).removeFaceDown()
-                );
-            BM.checkCard(GM.dealer(0),GM.dealer(0).lastCard());
-            GV.cmdStack.addCmd(BM.makeDealerChoice,200);
-        }
-    };
-
-
-
-
-    // Gather Mechanics
-    BM.gatherCards = function(){
-        GM.dealer(0).gatherCards(GM.deck(0));
-        GM.player(0).gatherCards(GM.deck(0));
-        GM.discard(0).gatherCards(GM.deck(0));
-        GM.deck(0).drawStack();
-        // $(".view-cards").empty();
-    };
-    BM.discardHands = function(){
-        GM.dealer(0).discardCards(GM.discard(0));
-        GM.player(0).discardCards(GM.discard(0));
-        if(!GM.deck(0).cards.length) BM.gatherDiscard();
-        // $(".view-cards").empty();
-    };
-    BM.gatherDiscard = function(){
-        // GV.cmdStack.addCmd(function(){discard().gatherCards();},0)
-        // .addCmd(function(){deck().shuffle()},100).addCmd(function(){deck().shuffle()},100)
-        GM.discard(0).gatherCards(GM.deck(0));
-        GM.deck(0).shuffle().shuffle();
-        GV.cmdStack.pause(300);
     }
 
+    function discardHands() {
+        GM.dealer(0).discardCards(GM.discard(0));
+        GM.player().stacks.forEach(function(hand){
+            hand.cards.forEach(function(card){ card.view.css('visibility', 'visible'); });
+            hand.discardCards(GM.discard(0));
+        });
+    }
 
+    function deal() {
+        if(phase === 'finished') discardHands();
+        hands = [GM.player(0)];
+        activeHand = 0;
+        hands[0].bet = GM.player().basebet;
+        hands[0].isSplit = false;
+        hands[0].result = null;
+        hands[0].points = 0;
+        GM.dealer(0).points = 0;
+        setPhase('dealing');
+        updateDisplay();
+        GV.cmdStack.addCmd(function(){ drawTo(active(), true); }, 100)
+            .addCmd(function(){ drawTo(GM.dealer(0), false); }, 100)
+            .addCmd(function(){ drawTo(active(), true); }, 100)
+            .addCmd(function(){ drawTo(GM.dealer(0), true); }, 100)
+            .addCmd(function(){
+                score(active());
+                score(GM.dealer(0));
+                if(natural(active()) || natural(GM.dealer(0))) {
+                    finishRound();
+                } else {
+                    phase = 'playing';
+                    updateDisplay();
+                }
+            }, 0);
+    }
+
+    function hit(doubleDown) {
+        var hand = active();
+        if(doubleDown) hand.bet *= 2;
+        setPhase('dealing');
+        updateDisplay();
+        GV.cmdStack.addCmd(function(){
+            drawTo(hand, true);
+            score(hand);
+            if(doubleDown || hand.points >= 21) {
+                nextHand();
+            } else {
+                phase = 'playing';
+                updateDisplay();
+            }
+        }, 100);
+    }
+
+    function split() {
+        var hand = active(), next = GM.player().stacks.filter(function(stack){
+            return hands.indexOf(stack) === -1;
+        })[0];
+        next.bet = hand.bet;
+        next.isSplit = hand.isSplit = true;
+        next.result = null;
+        hand.tradeCard(next, 1);
+        GM.setStackPosition(next.firstCard(), 0);
+        hands.splice(activeHand + 1, 0, next);
+        score(hand);
+        score(next);
+        setPhase('dealing');
+        updateDisplay();
+        GV.cmdStack.addCmd(function(){
+            drawTo(hand, true);
+            score(hand);
+        }, 100).addCmd(function(){
+            drawTo(next, true);
+            score(next);
+            next.cards.forEach(function(card){ card.view.css('visibility', 'hidden'); });
+            phase = 'playing';
+            updateDisplay();
+            if(hand.points >= 21) nextHand();
+        }, 100);
+    }
+
+    BM.reset = function(){
+        phase = 'ready';
+        hands = [];
+        activeHand = 0;
+        GM.writeMsg('&nbsp;');
+        updateDisplay();
+    };
+
+    BM.gameMove = function(move){
+        if(!canMove(move)) {
+            GM.writeMsg('That action is not available now.');
+            return;
+        }
+        GM.writeMsg('&nbsp;');
+        if(move === 'deal') deal();
+        else if(move === 'hit') hit(false);
+        else if(move === 'double') hit(true);
+        else if(move === 'stay') {
+            setPhase('dealer');
+            nextHand();
+        }
+        else if(move === 'split') split();
+    };
 
     return BM;
 });

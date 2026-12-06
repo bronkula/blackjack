@@ -31,9 +31,9 @@ define(['underscore', 'jquery',
             console.log($(this).data("card"));
         })
         .on("keypress",function(e){
-            if(e.keyCode==97) BM.dealInitial();
-            else if(e.keyCode==115) BM.hitPlayer();
-            else if(e.keyCode==100) BM.stayPlayer();
+            if(e.keyCode==97) BM.gameMove('deal');
+            else if(e.keyCode==115) BM.gameMove('hit');
+            else if(e.keyCode==100) BM.gameMove('stay');
         })
         ;
 
@@ -45,6 +45,7 @@ define(['underscore', 'jquery',
 
 // Start up data bases and create deck
     startGame = function(){
+        GV.cmdStack.reset();
         var newentities = [
             (new Deck(0,"Deck",GV.deckLeft,GV.deckTop)).makeStacks(1),
             (new Dealer(1,"Dealer",GV.dealerLeft,GV.dealerTop)).makeStacks(1),
@@ -59,6 +60,7 @@ define(['underscore', 'jquery',
 
         $(".view-cards").empty();
         GM.deck(0).freshDeck().drawDeck().shuffle();
+        BM.reset();
         // GM.deck(0).freshDeck().shuffle();
     };
 

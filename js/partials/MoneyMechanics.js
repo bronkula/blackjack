@@ -2,15 +2,15 @@ define(['GameValues','GameMechanics'],function(GV,GM){
 
     var MM = {};
 
-    MM.changeMoney = function(type) {
+    MM.changeMoney = function(type, bet) {
         if(type==0){
-            GM.player().money -= GM.player().currentbet;
+            GM.player().money -= bet;
         }
         if(type==1){
-            GM.player().money += GM.player().currentbet;
+            GM.player().money += bet;
         }
         if(type==2){
-            GM.player().money += Math.ceil(GM.player().currentbet * 1.5);
+            GM.player().money += Math.ceil(bet * 1.5);
         }
     };
 
@@ -23,9 +23,6 @@ define(['GameValues','GameMechanics'],function(GV,GM){
         GM.player().currentbet = GM.player().basebet;
     };
 
-    MM.doubleDown = function(){
-        GM.player().currentbet *= 2;
-    }
     MM.drawMoney = function(){
         $(".db-money .db-value").html(GM.player().money);
         $(".db-bet .db-value").html(GM.player().currentbet);

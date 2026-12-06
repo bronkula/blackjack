@@ -219,3 +219,6 @@ body {
 .btn-ctrl:hover {
     background-color:#ffe;
 }
+.btn-ctrl.unavailable {
+    visibility:hidden;
+}
