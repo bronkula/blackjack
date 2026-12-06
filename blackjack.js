@@ -1,6 +1,6 @@
 
 (function(){
-    var BJ = {};
+    const BJ = {};
 
 
 
@@ -195,8 +195,8 @@
     BJ.drawDeckInStats = function(){
         // $(".view-stats").empty();
         // console.log(BJ.deck,BJ.deck.shuffle(),BJ.deck);
-        var $div = $("<div class='row'>");
-        for(var i in BJ.deck().cards) {
+        const $div = $("<div class='row'>");
+        for(const i in BJ.deck().cards) {
             card = BJ.deck().cards[i];
             $div.append(card.view," ");
         }
@@ -243,7 +243,7 @@
     BJ.checkHand = function(hand){
         hand.points = 0;
         hand.soft = false;
-        for(var i=0,l=hand.cards.length; i<l; i++) {
+        for(let i=0,l=hand.cards.length; i<l; i++) {
             BJ.checkCard(hand,hand.cards[i]);
         }
     };
@@ -276,7 +276,7 @@
 
     };
     BJ.checkScenario = function(){
-        var d = BJ.dealer(), p = BJ.player();
+        const d = BJ.dealer(), p = BJ.player();
         // console.log(d.points,p.points)
         result = false;
         

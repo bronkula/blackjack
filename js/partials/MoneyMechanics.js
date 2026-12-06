@@ -1,6 +1,6 @@
 define(['GameValues','GameMechanics'],function(GV,GM){
 
-    var MM = {};
+    const MM = {};
 
     MM.changeMoney = function(type, bet) {
         if(type==0){

@@ -1,18 +1,19 @@
 define(['GameValues','GameMechanics','MoneyMechanics'],
     function(GV,GM,MM){
 
-    var BM = {}, phase, hands, activeHand;
+    const BM = {};
+    let phase, hands, activeHand;
 
     function active() {
         return hands[activeHand];
     }
 
     function committedBet() {
-        return hands.reduce(function(total, hand){ return total + hand.bet; }, 0);
+        return hands.reduce((total, hand) => total + hand.bet, 0);
     }
 
     function canMove(move) {
-        var hand = active(), player = GM.player();
+        const hand = active(), player = GM.player();
         if(move === 'deal') {
             return (phase === 'ready' || phase === 'finished') && player.money >= player.basebet;
         }
@@ -31,29 +32,29 @@ define(['GameValues','GameMechanics','MoneyMechanics'],
     }
 
     function updateControls() {
-        var moves = {
+        const moves = {
             deal: '.js-dealinitial',
             hit: '.js-hitplayer',
             stay: '.js-stayplayer',
             double: '.js-doubledown',
             split: '.js-splitcards'
         };
-        Object.keys(moves).forEach(function(move){
+        Object.keys(moves).forEach(move => {
             $(moves[move]).toggleClass('unavailable', !canMove(move));
         });
     }
 
     function updateDisplay() {
-        var dealer = GM.dealer(0), hand = active();
-        var dealerPoints = '';
+        const dealer = GM.dealer(0), hand = active();
+        let dealerPoints = '';
         if(dealer.cards.length >= 2) {
             dealerPoints = dealer.firstCard().facedown ? dealer.cards[1].face.points : dealer.points;
         }
         $('.title-dealer .title-points').html(dealerPoints);
         $('.title-player .title-points').html(hand ? hand.points : '');
         $('.player-name').html(hands.length > 1 ? 'Hand ' + (activeHand + 1) + ' of ' + hands.length : 'Player');
-        hands.forEach(function(playerHand, index){
-            playerHand.cards.forEach(function(card){
+        hands.forEach((playerHand, index) => {
+            playerHand.cards.forEach(card => {
                 card.view.css('visibility', index === activeHand ? 'visible' : 'hidden');
             });
         });
@@ -76,7 +77,7 @@ define(['GameValues','GameMechanics','MoneyMechanics'],
             GM.writeMsg('No cards left to finish the round. Start a new game.');
             throw new Error('No cards left to finish the round');
         }
-        var card = GM.deck(0).dealTo(hand);
+        const card = GM.deck(0).dealTo(hand);
         card.view.css('visibility', 'visible');
         if(faceUp) card.removeFaceDown();
         GM.setStackPosition(card);
@@ -84,8 +85,8 @@ define(['GameValues','GameMechanics','MoneyMechanics'],
     }
 
     function score(hand) {
-        var total = 0, aces = 0;
-        hand.cards.forEach(function(card){
+        let total = 0, aces = 0;
+        hand.cards.forEach(card => {
             if(card.face.value === 0) {
                 total += 11;
                 aces++;
@@ -106,11 +107,11 @@ define(['GameValues','GameMechanics','MoneyMechanics'],
     }
 
     function finishRound() {
-        var dealer = GM.dealer(0), dealerNatural = natural(dealer);
-        var messages = [];
+        const dealer = GM.dealer(0), dealerNatural = natural(dealer);
+        const messages = [];
         dealer.firstCard().removeFaceDown();
-        hands.forEach(function(hand, index){
-            var result, type;
+        hands.forEach((hand, index) => {
+            let result, type;
             if(hand.points > 21) {
                 result = 'Bust! You lose';
                 type = 0;
@@ -141,14 +142,14 @@ define(['GameValues','GameMechanics','MoneyMechanics'],
     }
 
     function dealerTurn() {
-        var dealer = GM.dealer(0);
+        const dealer = GM.dealer(0);
         dealer.firstCard().removeFaceDown();
         updateDisplay();
-        if(hands.every(function(hand){ return hand.points > 21; }) || dealer.points >= 17) {
+        if(hands.every(hand => hand.points > 21) || dealer.points >= 17) {
             finishRound();
             return;
         }
-        GV.cmdStack.addCmd(function(){
+        GV.cmdStack.addCmd(() => {
             drawTo(dealer, true);
             score(dealer);
             dealerTurn();
@@ -170,8 +171,8 @@ define(['GameValues','GameMechanics','MoneyMechanics'],
 
     function discardHands() {
         GM.dealer(0).discardCards(GM.discard(0));
-        GM.player().stacks.forEach(function(hand){
-            hand.cards.forEach(function(card){ card.view.css('visibility', 'visible'); });
+        GM.player().stacks.forEach(hand => {
+            hand.cards.forEach(card => { card.view.css('visibility', 'visible'); });
             hand.discardCards(GM.discard(0));
         });
     }
@@ -187,11 +188,11 @@ define(['GameValues','GameMechanics','MoneyMechanics'],
         GM.dealer(0).points = 0;
         setPhase('dealing');
         updateDisplay();
-        GV.cmdStack.addCmd(function(){ drawTo(active(), true); }, 100)
-            .addCmd(function(){ drawTo(GM.dealer(0), false); }, 100)
-            .addCmd(function(){ drawTo(active(), true); }, 100)
-            .addCmd(function(){ drawTo(GM.dealer(0), true); }, 100)
-            .addCmd(function(){
+        GV.cmdStack.addCmd(() => { drawTo(active(), true); }, 100)
+            .addCmd(() => { drawTo(GM.dealer(0), false); }, 100)
+            .addCmd(() => { drawTo(active(), true); }, 100)
+            .addCmd(() => { drawTo(GM.dealer(0), true); }, 100)
+            .addCmd(() => {
                 score(active());
                 score(GM.dealer(0));
                 if(natural(active()) || natural(GM.dealer(0))) {
@@ -204,11 +205,11 @@ define(['GameValues','GameMechanics','MoneyMechanics'],
     }
 
     function hit(doubleDown) {
-        var hand = active();
+        const hand = active();
         if(doubleDown) hand.bet *= 2;
         setPhase('dealing');
         updateDisplay();
-        GV.cmdStack.addCmd(function(){
+        GV.cmdStack.addCmd(() => {
             drawTo(hand, true);
             score(hand);
             if(doubleDown || hand.points >= 21) {
@@ -221,9 +222,7 @@ define(['GameValues','GameMechanics','MoneyMechanics'],
     }
 
     function split() {
-        var hand = active(), next = GM.player().stacks.filter(function(stack){
-            return hands.indexOf(stack) === -1;
-        })[0];
+        const hand = active(), next = GM.player().stacks.filter(stack => hands.indexOf(stack) === -1)[0];
         next.bet = hand.bet;
         next.isSplit = hand.isSplit = true;
         next.result = null;
@@ -234,13 +233,13 @@ define(['GameValues','GameMechanics','MoneyMechanics'],
         score(next);
         setPhase('dealing');
         updateDisplay();
-        GV.cmdStack.addCmd(function(){
+        GV.cmdStack.addCmd(() => {
             drawTo(hand, true);
             score(hand);
-        }, 100).addCmd(function(){
+        }, 100).addCmd(() => {
             drawTo(next, true);
             score(next);
-            next.cards.forEach(function(card){ card.view.css('visibility', 'hidden'); });
+            next.cards.forEach(card => { card.view.css('visibility', 'hidden'); });
             phase = 'playing';
             updateDisplay();
             if(hand.points >= 21) nextHand();

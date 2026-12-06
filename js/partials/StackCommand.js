@@ -46,14 +46,13 @@ define(function(){
             this.timer = false;
             return;
         }
-        var self = this;
         this.currentcommand = this.getCmd();
-        this.timer = setTimeout(function(){
-            if(!self.currentcommand.cb) return;
-            self.currentcommand.cb();
-            self.currentcommand = false;
-            self.runCmd();
-        },self.currentcommand.l);
+        this.timer = setTimeout(() => {
+            if(!this.currentcommand.cb) return;
+            this.currentcommand.cb();
+            this.currentcommand = false;
+            this.runCmd();
+        },this.currentcommand.l);
     };
     // Clear out the current timer
     StackCommand.prototype.clearTimer = function(){

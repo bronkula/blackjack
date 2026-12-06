@@ -16,9 +16,9 @@ define(['Card','SuitFace','GameValues','GameMechanics'],
     };
     // Shuffle the current stack
     CardStack.prototype.shuffle = function() {
-        var temp = [],card;
+        const temp = [];
         while(this.cards.length) {
-            card = this.cards.splice(Math.floor(Math.random()*this.cards.length),1)[0];
+            const card = this.cards.splice(Math.floor(Math.random()*this.cards.length),1)[0];
             if(!this.id) {
                 GM.setStackPosition(card,temp.length);
             }
@@ -30,22 +30,22 @@ define(['Card','SuitFace','GameValues','GameMechanics'],
     // Create a new straight deck onto a stack
     CardStack.prototype.freshDeck = function(){
         this.cards = [];
-        for(var s in SF.suits) {
-            for(var f in SF.faces) {
+        for(const s in SF.suits) {
+            for(const f in SF.faces) {
                 this.cards.push(new Card(SF.suits[s],SF.faces[f],this));
             }
         }
         return this;
     };
     CardStack.prototype.drawDeck = function(){
-        for(var i in this.cards) {
+        for(const i in this.cards) {
             GV.viewCards.append(this.cards[i].view);
         }
         return this;
     }
     // Sort cards by either suit or face
     CardStack.prototype.orderBy = function(ord){
-        this.cards = _.sortBy(this.cards,function(card){ return card[ord].value; });
+        this.cards = _.sortBy(this.cards,card => card[ord].value);
         return this;
     };
     // Sort all cards in stack by face and suit
@@ -75,14 +75,14 @@ define(['Card','SuitFace','GameValues','GameMechanics'],
     // Remove a card from this stack and add to top of other stack
     CardStack.prototype.tradeCard = function(stack,card){
         // console.log(stack1,stack2,card)
-        var card = this.cards.splice(card,1)[0];
+        card = this.cards.splice(card,1)[0];
         stack.cards.push(card);
         card.stack = stack;
         return card;
     };
     // Remove a card from this stack and add to bottom of other stack
     CardStack.prototype.sneakCard = function(stack,card){
-        var card = this.cards.splice(card,1)[0];
+        card = this.cards.splice(card,1)[0];
         stack.cards.unshift(card);
         card.stack = stack;
         return card;
@@ -94,7 +94,7 @@ define(['Card','SuitFace','GameValues','GameMechanics'],
 
     // Redraw the current stack's positions
     CardStack.prototype.drawStack = function(){
-        for(var i=0,l=this.cards.length; i<l; i++) {
+        for(let i=0,l=this.cards.length; i<l; i++) {
             this.cards[i].setStackPosition(i);
         }
     };

@@ -46,7 +46,7 @@ define(['underscore', 'jquery',
 // Start up data bases and create deck
     startGame = function(){
         GV.cmdStack.reset();
-        var newentities = [
+        const newentities = [
             (new Deck(0,"Deck",GV.deckLeft,GV.deckTop)).makeStacks(1),
             (new Dealer(1,"Dealer",GV.dealerLeft,GV.dealerTop)).makeStacks(1),
             (new Player(2,"Player",GV.playerLeft,GV.playerTop)).makeStacks(4),
